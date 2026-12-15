@@ -1,0 +1,47 @@
+services:
+  api:
+    build: .
+    env_file: .env
+    environment:
+      PGHOST: host.docker.internal
+      REDIS_URL: redis://redis:6379
+      AMQP_URL: amqp://rabbitmq
+      TZ: Asia/Manila
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "5000:5000"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    restart: unless-stopped
+
+  worker:
+    build: .
+    command: ["node", "worker.js"]
+    env_file: .env
+    environment:
+      PGHOST: host.docker.internal
+      REDIS_URL: redis://redis:6379
+      AMQP_URL: amqp://rabbitmq
+      TZ: Asia/Manila
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "15673:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      retries: 10
+
+  redis:
+    image: redis:7
